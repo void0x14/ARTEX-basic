@@ -11,6 +11,7 @@ import {
   BrainIcon,
   CheckIcon,
   CircleAlertIcon,
+  FolderOpenIcon,
   PauseIcon,
   PlayIcon,
 } from "lucide-react";
@@ -477,6 +478,20 @@ function TaskDetailInner() {
               )}
             </>
           )}
+          {/* The task's working files live under tasks/<id> in the shared workspace. */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button asChild size="icon-sm" variant="ghost">
+                <Link
+                  href={`/function/workspace?path=${encodeURIComponent(`tasks/${task.id}`)}`}
+                  aria-label={t("Task files")}
+                >
+                  <FolderOpenIcon />
+                </Link>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t("Task files")}</TooltipContent>
+          </Tooltip>
           {canArchive ? (
             <AlertDialog>
               <AlertDialogTrigger asChild>{archiveTrigger}</AlertDialogTrigger>

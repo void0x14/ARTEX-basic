@@ -26,6 +26,7 @@ import { CHAT_SEND_MODE_OPTIONS, type ChatSendMode, setChatSendMode, useChatSend
 import type { Settings } from "@/lib/types";
 
 import { initialSystemSettingsPageState, systemSettingsPageReducer } from "./_state/system-settings-page.reducer";
+import { NoiseProfileCard } from "./noise-profile-card";
 import { SSRFVerificationCard } from "./ssrf-verification-card";
 
 // Renders a translated string, turning <b>…</b> and <code>…</code> spans into elements, so a sentence with emphasis stays one key.
@@ -53,12 +54,13 @@ export default function SystemSettingsPage() {
     requests,
   } = state;
   const { trafficCapture, agentTrafficBinding, injectPlanner, injectWorker, noaCompaction } = switches;
-  const { enabled: webSearch, backend: rawBackend, proxy: proxyInput } = webSearchState;
-  const backend = rawBackend === "brave-free" ? "ddgs" : rawBackend;
+  const { enabled: webSearch, backend, proxy: proxyInput } = webSearchState;
+  const { set: braveKeySet, input: braveKeyInput } = apiKeys.brave;
   const { set: tavilyKeySet, input: tavilyKeyInput } = apiKeys.tavily;
   const { set: keenableKeySet, input: keenableKeyInput } = apiKeys.keenable;
   const { pythonInterpreter: pyInterp, workers } = runtime;
   const saving = requests.save.pending;
+  const savingKey = requests.braveKey.pending;
   const savingTavilyKey = requests.tavilyKey.pending;
   const savingKeenableKey = requests.keenableKey.pending;
   const savingProxy = requests.proxy.pending;
@@ -233,6 +235,18 @@ export default function SystemSettingsPage() {
       .finally(() => dispatch({ type: "request/finished", key: "save" }));
   };
 
+  const saveBraveKey = () => {
+    dispatch({ type: "request/started", key: "braveKey" });
+    api
+      .setSettings({ brave_search_api_key: braveKeyInput })
+      .then((s) => {
+        dispatch({ type: "apiKeySaved", provider: "brave", settings: s });
+        toast.success(t("Saved Brave API Key"));
+      })
+      .catch((e) => toast.error(t("Save failed: {error}", { error: (e as Error).message })))
+      .finally(() => dispatch({ type: "request/finished", key: "braveKey" }));
+  };
+
   const saveTavilyKey = () => {
     dispatch({ type: "request/started", key: "tavilyKey" });
     api
@@ -308,6 +322,7 @@ export default function SystemSettingsPage() {
       .testWebSearch({
         web_search_backend: backend,
         web_search_proxy: proxyInput.trim(),
+        brave_search_api_key: braveKeyInput,
         tavily_search_api_key: tavilyKeyInput,
         keenable_search_api_key: keenableKeyInput,
       })
@@ -324,6 +339,9 @@ export default function SystemSettingsPage() {
       .catch((e) => toast.error(t("Search test failed: {error}", { error: (e as Error).message })))
       .finally(() => dispatch({ type: "request/finished", key: "test" }));
   };
+
+  // brave-free selected but no key stored and none being entered → tool stays off.
+  const braveNeedsKey = webSearch && backend === "brave-free" && !braveKeySet;
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
@@ -438,6 +456,7 @@ export default function SystemSettingsPage() {
           </CardContent>
         </Card>
 
+        <NoiseProfileCard />
         <DNSLogCard />
         <SSRFVerificationCard />
 
@@ -624,7 +643,7 @@ export default function SystemSettingsPage() {
               <br />
               {rich(
                 t(
-                  "Sources: <b>DuckDuckGo (ddgs)</b> (no key needed), <b>Tavily</b> (requires a Tavily API Key), <b>Keenable</b> or <b>DeepSeek</b> (reuses the current LLM config). When the master switch is off, the per-agent web search switches are unavailable.",
+                  "Sources: <b>DuckDuckGo (ddgs)</b> (no key needed), <b>Brave (free tier)</b> (requires a Brave API Key), <b>Tavily</b> (requires a Tavily API Key) or <b>DeepSeek</b> (reuses the current LLM config). When the master switch is off, the per-agent web search switches are unavailable.",
                 ),
               )}
             </CardDescription>
@@ -663,6 +682,7 @@ export default function SystemSettingsPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="ddgs">{t("DuckDuckGo (ddgs · free, no key)")}</SelectItem>
+                    <SelectItem value="brave-free">{t("Brave (free tier · requires key)")}</SelectItem>
                     <SelectItem value="tavily">{t("Tavily (requires key)")}</SelectItem>
                     <SelectItem value="keenable">{t("Keenable (keyless, optional key)")}</SelectItem>
                     <SelectItem value="deepseek">{t("DeepSeek (official)")}</SelectItem>
@@ -692,6 +712,43 @@ export default function SystemSettingsPage() {
                   {t(
                     'Verify these conditions yourself; the system does not block on them. Use the "Test search" button below to run a real search and check.',
                   )}
+                </p>
+              </div>
+            )}
+
+            {webSearch && backend === "brave-free" && (
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="brave-key" className="text-sm font-normal text-muted-foreground">
+                  Brave Search API Key
+                  {braveKeySet && <span className="ml-2 text-xs text-emerald-500">{t("Configured")}</span>}
+                </Label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="brave-key"
+                    type="password"
+                    autoComplete="off"
+                    placeholder={braveKeySet ? t("Configured (leave empty to keep)") : t("Enter Brave API Key")}
+                    value={braveKeyInput}
+                    disabled={!loaded || savingKey}
+                    onChange={(e) => dispatch({ type: "apiKeyInputChanged", provider: "brave", input: e.target.value })}
+                  />
+                  <Button
+                    type="button"
+                    onClick={saveBraveKey}
+                    disabled={!loaded || savingKey || braveKeyInput.trim() === ""}
+                  >
+                    {t("Save")}
+                  </Button>
+                </div>
+                {braveNeedsKey && (
+                  <p className="text-xs text-amber-500">
+                    {t(
+                      "Brave is selected but no key is configured — the search tool stays disabled until you save one.",
+                    )}
+                  </p>
+                )}
+                <p className="text-muted-foreground text-xs">
+                  {t("The free tier allows about 2,000 queries/month. Get a key at https://brave.com/search/api/.")}
                 </p>
               </div>
             )}

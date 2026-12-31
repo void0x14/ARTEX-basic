@@ -119,87 +119,11 @@ const components: Components = {
   td: ({ node, ...p }) => <td className="border border-border px-2 py-1 align-top" {...p} />,
 };
 
-const RE_HTML_HEADING = /^<h([1-6])\s+[^>]*id=["'][^"']+["'][^>]*>(.*?)<\/h[1-6]>\s*$/i;
-const RE_BRACE_ID = /\s*\{#[A-Za-z0-9._:-]+\}\s*$/;
-const RE_BKZ_INLINE = /bkz\(([^)\r\n]+)\)/g;
-
-function preprocessBkzMarkdown(text: string): string {
-  const lines = text.split("\n");
-  let inFence = false;
-  return lines
-    .map((line) => {
-      const trimmed = line.trim();
-      if (trimmed.startsWith("```")) {
-        inFence = !inFence;
-        return line;
-      }
-      if (inFence) return line;
-
-      const htmlMatch = RE_HTML_HEADING.exec(trimmed);
-      if (htmlMatch) {
-        const level = Number(htmlMatch[1]);
-        const title = htmlMatch[2].replace(/<[^>]+>/g, "").trim();
-        return `${"#".repeat(Math.min(Math.max(level, 1), 6))} ${title}`;
-      }
-
-      let processed = line;
-      if (/^#{1,6}\s+/.test(trimmed)) {
-        processed = processed.replace(RE_BRACE_ID, "");
-      }
-
-      // Convert bkz(...) tokens outside inline code spans into #bkz: links.
-      return processed
-        .split(/(`[^`]*`)/g)
-        .map((seg, idx) => {
-          if (idx % 2 === 1) return seg;
-          return seg.replace(RE_BKZ_INLINE, (full, inner: string) => {
-            const target = inner.trim();
-            if (!target) return full;
-            return `[bkz(${target})](#bkz:${encodeURIComponent(target)})`;
-          });
-        })
-        .join("");
-    })
-    .join("\n");
-}
-
-export function Markdown({ text, onBkzClick }: { text: string; onBkzClick?: (ref: string) => void }) {
-  if (!onBkzClick) {
-    return (
-      <div className="min-w-0 space-y-1.5 text-sm [&>*:first-child]:mt-0">
-        <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-          {text}
-        </ReactMarkdown>
-      </div>
-    );
-  }
-  const rendered = preprocessBkzMarkdown(text);
-  const bkzComponents: Components = {
-    ...components,
-    a: ({ node, href, children, ...p }) => {
-      if (typeof href === "string" && href.startsWith("#bkz:")) {
-        const ref = decodeURIComponent(href.slice(5));
-        return (
-          <button
-            type="button"
-            onClick={() => onBkzClick(ref)}
-            className="mx-0.5 inline-flex cursor-pointer items-center rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 font-mono text-xs font-medium text-primary transition-colors hover:bg-primary/20"
-          >
-            {children}
-          </button>
-        );
-      }
-      return (
-        <a className="text-primary underline underline-offset-2" href={href} target="_blank" rel="noreferrer" {...p}>
-          {children}
-        </a>
-      );
-    },
-  };
+export function Markdown({ text }: { text: string }) {
   return (
     <div className="min-w-0 space-y-1.5 text-sm [&>*:first-child]:mt-0">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={bkzComponents}>
-        {rendered}
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+        {text}
       </ReactMarkdown>
     </div>
   );

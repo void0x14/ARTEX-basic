@@ -1,12 +1,14 @@
 import {
   Activity,
   Ban,
+  BellRing,
   Bot,
   Brain,
   Bug,
   ClipboardList,
+  FolderOpen,
+  FolderSync,
   Globe,
-  Layers,
   LayoutDashboard,
   type LucideIcon,
   MessageSquare,
@@ -77,9 +79,10 @@ export const sidebarItems: NavGroup[] = [
     label: t("Engagements"),
     items: [
       { id: "tasks", title: t("Tasks"), url: "/function/tasks", icon: Target },
-      { id: "yollar", title: "Yollar", url: "/function/yollar", icon: Layers },
       { id: "findings", title: t("Findings"), url: "/function/findings", icon: Bug },
       { id: "assets", title: t("Assets"), url: "/function/assets", icon: Network },
+      { id: "sync", title: t("Asset Sync"), url: "/function/sync", icon: FolderSync },
+      { id: "workspace", title: t("Workspace"), url: "/function/workspace", icon: FolderOpen },
     ],
   },
   {
@@ -116,6 +119,7 @@ export const sidebarItems: NavGroup[] = [
     id: 6,
     label: t("Administration"),
     items: [
+      { id: "notify", title: t("Notifications"), url: "/system/notify", icon: BellRing },
       { id: "chat-bridge", title: t("Chat bot"), url: "/system/chat-bridge", icon: Send },
       { id: "logs", title: t("Logs"), url: "/system/logs", icon: ScrollText },
       { id: "settings", title: t("System Settings"), url: "/system/settings", icon: Settings2 },
