@@ -131,6 +131,13 @@ import type {
   UsageStats,
   WorkspaceFile,
   WorkspaceListing,
+  Yol1RunReport,
+  Yol3RunReport,
+  Yol4RunReport,
+  YolFileDetail,
+  YolName,
+  YolResolveResult,
+  YollarOverviewResp,
 } from "@/lib/types";
 
 // Combined file data per attachment upload; matches maxChatUpload in server/chatupload.go.
@@ -1699,4 +1706,21 @@ export const api = {
   // ledger, exact per call, covering per-agent bindings / pooling / interrupted spend).
   tokensByModel: (task: string) =>
     get<{ models: ModelTokenStat[] }>(`/llm/records/by-model?task=${encodeURIComponent(task)}`),
+
+  // ---- Yollar (Yol-1..Yol-4 + bkz() lazy references) ----
+  yollarOverview: () => get<YollarOverviewResp>("/yollar/overview"),
+  yollarFile: (yol: YolName, stem = "ozet") =>
+    get<YolFileDetail>(`/yollar/${encodeURIComponent(yol)}/file?stem=${encodeURIComponent(stem)}`),
+  yollarOpen: (yol: YolName, ref: string) =>
+    get<YolResolveResult>(`/yollar/${encodeURIComponent(yol)}/open?ref=${encodeURIComponent(ref)}`),
+  yollarExport: async (yol: YolName): Promise<string> => {
+    const r = await apiFetch(`/yollar/${encodeURIComponent(yol)}/export`);
+    if (!r.ok) {
+      throw new ApiError(await errorMessage(r, `GET /yollar/${yol}/export: ${r.status}`), r.status);
+    }
+    return r.text();
+  },
+  yollarRunYol1: (target: string) => post<Yol1RunReport>("/yollar/run/yol1", { target }),
+  yollarRunYol3: (target: string) => post<Yol3RunReport>("/yollar/run/yol3", { target }),
+  yollarRunYol4: (target: string) => post<Yol4RunReport>("/yollar/run/yol4", { target }),
 };

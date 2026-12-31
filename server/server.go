@@ -335,9 +335,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		go s.runTrafficRetention(s.ctx)
 		s.seedPythonInterpreter()     // custom script tool: detect the python interpreter at boot and store it (only when empty)
 		go newScheduler(s).Run(s.ctx) // P3 trigger scheduling (scheduled/finding/goal events), custom agents only
-		// Vulnerability IM push delivery engine. Sits beside the Scheduler but independent: push latency demands (3s)
-		// differ from the triggers' business cadence, and neither's failures drag the other down — a stuck push must not affect agent triggers.
-		go newNotifier(s).Run(s.ctx)
+		// Notifications disabled in ARTEX-basic (removed per operator scope).
 		// Inbound chat bridges: an operator drives ARTEX from a chat app. Off until a bridge is enabled,
 		// and only allowlisted chats are served; long polling only, so no inbound port is opened.
 		s.chatBridges = newChatBridgeRunner(m.pg)
@@ -843,6 +841,7 @@ func (s *Server) apiRoutes() *apiMux {
 	mux := newAPIMux()
 	s.registerSideRoutes(mux)
 	s.registerSharedBrowserRoutes(mux)
+	s.registerYollarRoutes(mux)
 
 	// Auth routes — exempt from JWT check (handled in requireAuth)
 	s.handle(mux, "GET /api/auth/status", perm.Public, s.authStatus)
@@ -910,14 +909,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "DELETE /api/tasks/{id}/assets/{assetID}", perm.Authenticated, s.detachTaskAsset)
 	s.handle(mux, "GET /api/tasks/{id}/intent-assets", perm.Authenticated, s.taskIntentAssets)
 
-	// workspace file manager (over workDir)
-	s.handle(mux, "GET /api/workspace/list", perm.Authenticated, s.wsList)
-	s.handle(mux, "GET /api/workspace/read", perm.Authenticated, s.wsRead)
-	s.handle(mux, "POST /api/workspace/write", perm.Authenticated, s.wsWrite)
-	s.handle(mux, "POST /api/workspace/mkdir", perm.Authenticated, s.wsMkdir)
-	s.handle(mux, "DELETE /api/workspace/delete", perm.Authenticated, s.wsDelete)
-	s.handle(mux, "GET /api/workspace/download", perm.Authenticated, s.wsDownload)
-	s.handle(mux, "POST /api/workspace/upload", perm.Authenticated, s.wsUpload)
+	// Workspace UI endpoints disabled in ARTEX-basic (server/workspace.go safety helpers preserved).
 	s.handle(mux, "GET /api/tasks/{id}/scope", perm.Authenticated, s.taskScopeList)
 	s.handle(mux, "POST /api/tasks/{id}/scope", perm.Authenticated, s.taskScopeAdd)
 	s.handle(mux, "DELETE /api/tasks/{id}/scope/{sid}", perm.Authenticated, s.taskScopeDelete)
@@ -1020,17 +1012,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "PUT /api/settings/ssrf-verification", perm.Authenticated, s.putSSRFVerification)
 	s.handle(mux, "GET /api/settings", perm.Authenticated, s.getSettings)
 	s.handle(mux, "PUT /api/settings", perm.Authenticated, s.putSettings)
-	s.handle(mux, "GET /api/settings/noise", perm.Authenticated, s.noiseStatus) // current noise profile + per-host counters (no reset)
-	// Vulnerability IM push. Channels are "multi-instance + per-instance filter rules" resources, so they get their own group of
-	// REST endpoints instead of being stuffed into the flat /api/settings key-value store.
-	s.handle(mux, "GET /api/notify/meta", perm.Authenticated, s.notifyMeta)
-	s.handle(mux, "GET /api/notify/channels", perm.Authenticated, s.notifyListChannels)
-	s.handle(mux, "POST /api/notify/channels", perm.Authenticated, s.notifyCreateChannel)
-	s.handle(mux, "PATCH /api/notify/channels/{id}", perm.Authenticated, s.notifyUpdateChannel)
-	s.handle(mux, "DELETE /api/notify/channels/{id}", perm.Authenticated, s.notifyDeleteChannel)
-	s.handle(mux, "POST /api/notify/channels/{id}/test", perm.Authenticated, s.notifyTestChannel)
-	s.handle(mux, "GET /api/notify/deliveries", perm.Authenticated, s.notifyListDeliveries)
-	s.handle(mux, "POST /api/notify/deliveries/{id}/retry", perm.Authenticated, s.notifyRetryDelivery)
+	// Target noise & Notifications endpoints disabled in ARTEX-basic.
 	// Inbound chat bridges, one per transport kind (telegram).
 	s.handle(mux, "GET /api/chat-bridges", perm.Authenticated, s.chatBridgeList)
 	s.handle(mux, "PUT /api/chat-bridges/{kind}", perm.Authenticated, s.chatBridgeSave)
@@ -1097,12 +1079,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "DELETE /api/mcp/{id}", perm.Authenticated, s.pgDeleteMCP)
 	s.handle(mux, "GET /api/mcp/{id}/tools", perm.Authenticated, s.pgMCPTools)
 	s.handle(mux, "POST /api/mcp/{id}/refresh", perm.Authenticated, s.pgRefreshMCP)
-	// asset sync — ScopeSentry data source
-	s.handle(mux, "GET /api/sync/scopesentry/status", perm.Authenticated, s.syncSSStatus)
-	s.handle(mux, "POST /api/sync/scopesentry/datasource", perm.Authenticated, s.syncSSDatasource)
-	s.handle(mux, "GET /api/sync/scopesentry/projects", perm.Authenticated, s.syncSSProjects)
-	s.handle(mux, "GET /api/sync/scopesentry/tasks", perm.Authenticated, s.syncSSTasks)
-	s.handle(mux, "POST /api/sync/scopesentry/sync", perm.Authenticated, s.syncSSRun)
+	// Asset Sync (ScopeSentry) disabled in ARTEX-basic.
 	// Skill CRUD (filesystem)
 	s.handle(mux, "GET /api/skills", perm.Authenticated, s.fsListSkills)
 	s.handle(mux, "POST /api/skills", perm.Authenticated, s.fsCreateSkill)
@@ -4512,6 +4489,10 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		if req.WebSearchBackend != nil {
 			backend = *req.WebSearchBackend
 		}
+		if strings.EqualFold(strings.TrimSpace(backend), "brave-free") {
+			writeErr(w, 400, "Brave search is disabled in ARTEX-basic")
+			return
+		}
 		if err := s.m.SetWebSearch(on, backend, req.BraveKey, req.TavilyKey, req.KeenableKey, req.WebSearchProxy); err != nil {
 			writeErr(w, 500, err.Error())
 			return
@@ -4558,6 +4539,10 @@ func (s *Server) testWebSearch(w http.ResponseWriter, r *http.Request) {
 	_, backend, storedBraveKey, storedTavilyKey, storedKeenableKey, storedProxy := s.m.WebSearch()
 	if strings.TrimSpace(req.Backend) != "" {
 		backend = req.Backend
+	}
+	if strings.EqualFold(strings.TrimSpace(backend), "brave-free") {
+		writeErr(w, 400, "Brave search is disabled in ARTEX-basic")
+		return
 	}
 	// Proxy is taken from the form as-is (empty = direct), so testing reflects exactly
 	// what's shown — including an intentional "clear proxy to test direct" before saving.

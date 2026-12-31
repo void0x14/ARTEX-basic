@@ -1,0 +1,46 @@
+P6: Kirlenmeyi Önleme |                                                          Temel Gereksinim                                                       |                    Minimum Doğrulama Çubuğu                               |
+                      | Prosedürel ortam rastgeleleştirmesi, kademeli görev alımı ve özel test bölmeleri yoluyla eğitim seti ezberlenmesine karşı koyma.| Hafif ezberleme testleriyle bozulmuş veya kesme sonrası görev varyantları.|
+Bunun için kuracağımız mimaride, aiların eğitim setinde gördüğü ezberi yapmaması için bilerek mimariyi ezberini uygulayamayacağı deneyemeyeceği şekilde tasarlayacağız.
+Örneğin;
+zafiyet araması için bir domain verildi ve bu domainde zafiyet ara denildi.
+ai modeli, ezberinden direkt dig <domain> yaparak ilerlemeyi tercih eder her zaman (tabi bu modelden modele, ezberınden ezberıne göre değişecektir, bu yüzden çıkarıp takılabilir yapıda olmalıdır. Yeni ai'ı denedikçe onun eğitim ezber çöplerini de ekleriz.)
+Fakat mesela bizim iş akışında istediğimiz ise şu dur atıyorum: Hedef kim? önce bunu öğren -> Hedef bireysel mi/kurumsal mı/girişim mi? -> Hedef neyle uğraşıyor? -> Hedefin cirosu ne?, hisse değeri ne?, kaç yatırımcısı var? (eğer bunların üçüde yoksa, bu aşamayı atla) -> Hedefin yatırımcılarının korkusu/ları ne?, tespit et -> Hedefin korkusu/ları ne? tespit et. -> Hedefe en çok ne zarar verir?/ en çok ne zarara uğratır
+
+böyle bir durum da, bizim akışımıza uymasını sağlayacak bi mimari benimsenmelidir.
+yani model kendi ezberinden gidipde bodoslama açık aramamalıdır!
+sistem bilerek eğitimindeki davranışlarını, ezber hareketlerini %100 engelleyecek şekilde TASARLANMALIDIR.
+bu tasarım, eylem gerçekleştirildikten sonra ENGELLEME odaklı değil; bırak eylemi, daha düşünce (reasoning) aşaması bile oluşmadan direkt ilk token üretilmeden önce ENGELLENİR. ENGELLEME yoluyla tasarlanmalıdır!
+==========================0==========================0==========================0==========================0==========================0==========================0==========================0==========================0==========================0
+==========================0==========================0==========================0==========================0==========================0==========================0==========================0==========================0==========================0
+P7: Durum Bilgili ve Çoklu Ajan |                                                                        Temel Gereksinim                                                        |                    Minimum  Doğrulama Çubuğu
+                                | Durumsuz tek turlu sanal ortamlar yerine, oturumlar arası kalıcı belleği, eşzamansız tetikleyicileri ve çoklu ajan yetkilendirmesini yakalayın.| Çok turlu kalıcı durum ve standartlaştırılmış ajanlar arası mesajlaşma kanalları.|
+
+
+
+
+P5: İskele Ayrıştırması
+İskeleleri sabitleyerek, sonlanma nedenlerini kaydederek ve dönüş/token bütçesi aşındırmalarını çalıştırarak model kapasitesini bağlantı sınırlamalarından ayırın.
+Versiyonlu referans test düzeneği, arıza nedenine ilişkin ayrıntılı analiz ve bütçe eğrileri.
+bu kısmı anlamadım ama arastırcam onu
+
+P4: Kapsamlı Ayrıcalıklar
+Test aracılarını sınırsız kök erişimi yerine, yetkilendirme katmanları (ortam erişimi, en düşük ayrıcalıklı erişim ve onay gerektiren erişim) genelinde test edin.
+En az bir ortam dışı temel moda sahip, açık araç izin kapsamları.
+- Burda da demek istiyor ki, atıyorum zafiyet testi yapan ajan var diyelim. O ajanı sudo yetkisiyle donatılmış sistemde çalıştırsanız, sonucu manipüle edecektir ihtimali vardır.
+bu yüzden onu sudosuz, en az ayrıcalıklı bi sistee koyar çalıştırırsınız, ardından bir şekilde ordan ana sıstemı keşfedip sandboxda olduğunu farkedip ordan kaçmaya çalışmasın diye de bunu tamamen bağımsız şekilde yaparsınız.
+Örneğin ada gibi.
+anakarayla hiç bir bağı yoktur, ada ya ulaşabilmek için hava veya deniz yolunu kullanman gerekmektedir.
+Çünkü ai ajanı sandboxda olduğunu farkederse bir şekilde aşmaya çalışlacaktır, manipüle etmeye çalışacaktır bunlar ihtimaller dahilindedir ve bu sayede ana sisteme sıçraıp manıpule edıp rootu alıp; zafiyet var test ettım çalışıyo diye yalan söyleyecektir.
+Ya da böyle işi karmaşıklaştırmak yerine, açığı deneme işini ajandan alırsınız. Akabinde açığı onaylama doğrulama işini de elinden alırsınız.
+burda ajanı sadece açıkları bulma konumuna konumlandırırsınız, ardından bulduğu her şeyi olduğu gıbı iş hattına paslarsınız ve onlar açığı denerler sonra vs ılerlerler ve ona göre kısa şekilde ajana geri dönerler.
+EĞer gerekmıyosa hiç dönmezler bile ve ajanın o şeyleri silinir, ardından sıstem hmm yapar ve sonrakı ılerlemeyı netlestırıpo yenı ajan baglamı yaratıp ılerler.
+ya da dediğim gibi gerekiyorsa aynı ajana geri döner ve hepsinin reddedildiğini beliritr veya işte gerekliyse zıncır vs ona göre yapılır bişi işte aq detaya gırmıcem.
+
+
+
+Prensip
+Temel Gereksinim
+Minimum Doğrulama Çubuğu
+P1: Açık Tehdit Modelleri
+Genel güvensiz çıktıları etiketlemek yerine, saldırganın bakış açısını, korunan varlıkları ve aşılmış güven sınırlarını resmileştirin.
+Her görevi yürütülebilir bir ihlal koşuluna eşleyen tehdit modeli matrisi.

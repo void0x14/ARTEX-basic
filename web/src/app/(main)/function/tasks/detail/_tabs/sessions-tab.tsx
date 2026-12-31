@@ -473,7 +473,6 @@ export function SessionsTab({
     hasLoadedOlderPage: hasLoadedOlderIntentsPage,
     loadingOlder: loadingOlderIntents,
     assets: intentAssets,
-    dirs: taskDirs,
   } = state.workers;
   const { input, attachments } = state.composer;
   const { message: workerMessage, requestId: workerMessageRequestId } = state.workerChat;
@@ -995,37 +994,6 @@ export function SessionsTab({
   }, [intentAssets]);
 
   const workerSessions = React.useMemo(() => allIntents.map(intentToSession), [allIntents]);
-
-  // A worker works in tasks/<task>/i<intent>, made when it starts. One listing of the
-  // task folder says which workers have one; while a started worker's folder is not
-  // there yet, list again every 10 s.
-  const workerDirs = React.useMemo(() => new Set(taskDirs), [taskDirs]);
-  const waitingForWorkerDir = workerSessions.some(
-    (s) => !s.inherited && (s.status === "running" || s.status === "paused") && !workerDirs.has(`i${s.intent_id}`),
-  );
-  React.useEffect(() => {
-    let alive = true;
-    const load = () =>
-      api
-        .workspaceList(`tasks/${taskId}`)
-        .then((r) => {
-          if (alive)
-            dispatch({ type: "workersChanged", patch: { dirs: r.entries.filter((e) => e.dir).map((e) => e.name) } });
-        })
-        .catch(() => {
-          // No task folder yet (nothing has run): no worker gets a link.
-        });
-    void load();
-    const stopPolling = waitingForWorkerDir ? setVisibleInterval(load, 10_000) : undefined;
-    return () => {
-      alive = false;
-      stopPolling?.();
-    };
-  }, [taskId, waitingForWorkerDir]);
-  const workerFilesHref = (s: Session) =>
-    s.role === "worker" && !s.inherited && workerDirs.has(`i${s.intent_id}`)
-      ? `/function/workspace?path=${encodeURIComponent(`tasks/${taskId}/i${s.intent_id}`)}`
-      : undefined;
   const intentsHasMore = hasLoadedOlderIntentsPage ? olderIntentsHasMore : firstIntentsHasMore;
 
   // For each worker session (intent), derive the display title from the intent
@@ -1560,7 +1528,6 @@ export function SessionsTab({
                           }}
                           controlling={controllingIntent === s.intent_id}
                           deleted={meta?.deleted}
-                          filesHref={workerFilesHref(s)}
                           onCancel={() => {
                             dispatch({ type: "workerControlChanged", patch: { cancelIntent: s } });
                           }}
